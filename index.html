@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTF Malaysia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-title="nav_home">
+<main class="wrap">
+  <h1 data-i18n="tagline"></h1>
+
+  <section class="filters">
+    <label class="q"><input id="q" type="search" data-i18n-ph="search_ph" data-i18n-label="search_ph"></label>
+    <label><span data-i18n="f_format"></span><select id="fFormat"></select></label>
+    <label><span data-i18n="f_phase"></span><select id="fPhase"></select></label>
+    <label><span data-i18n="f_stage"></span><select id="fStage"></select></label>
+    <label><span data-i18n="f_area"></span><select id="fState"></select></label>
+    <label><span data-i18n="f_status"></span><select id="fStatus"></select></label>
+  </section>
+
+  <div class="tools">
+    <span class="muted" id="count"></span>
+    <div class="seg">
+      <button id="vList" type="button" aria-pressed="true" data-i18n="view_list"></button>
+      <button id="vCal" type="button" aria-pressed="false" data-i18n="view_cal"></button>
+    </div>
+  </div>
+
+  <div id="out"><p class="muted" data-i18n="loading"></p></div>
+</main>
+
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let ALL = [], view = "list", cur = new Date(); cur.setDate(1);
+
+const OPTIONS = {
+  fFormat: ["online","onsite","hybrid"],
+  fPhase:  ["national","regional"],
+  fStage:  ["qualifier","final","single"],
+  fStatus: ["upcoming","ongoing","past"]
+};
+function buildFilters(){
+  for(const id in OPTIONS){
+    const keep=$(id).value;
+    $(id).innerHTML=`<option value="">${t("any")}</option>`+OPTIONS[id].map(v=>`<option value="${v}">${t(v)}</option>`).join("");
+    $(id).value=keep;
+  }
+  const keep=$("fState").value;
+  $("fState").innerHTML=`<option value="">${t("any")}</option>`+STATES.map(s=>`<option value="${s}">${esc(stateName(s))}</option>`).join("");
+  $("fState").value=keep;
+}
+function filtered(){
+  const q=$("q").value.trim().toLowerCase();
+  const fmt=$("fFormat").value, ph=$("fPhase").value, sg=$("fStage").value, st=$("fState").value, sa=$("fStatus").value;
+  const order={ongoing:0,upcoming:1,past:2};
+  return ALL.filter(e=>{
+    if(q && !(e.name+" "+e.organiser+" "+e.state+" "+stateName(e.state)+" "+(e.tags||[]).join(" ")).toLowerCase().includes(q)) return false;
+    if(fmt && e.format!==fmt) return false;
+    if(ph && e.phase!==ph) return false;
+    if(sg && e.stage!==sg) return false;
+    if(st && e.state!==st) return false;
+    if(sa && statusOf(e)!==sa) return false;
+    return true;
+  }).sort((a,b)=>{
+    const sa=statusOf(a), sb=statusOf(b);
+    if(sa!==sb) return order[sa]-order[sb];
+    return sa==="past" ? Date.parse(b.start)-Date.parse(a.start) : Date.parse(a.start)-Date.parse(b.start);
+  });
+}
+const link = e => "event.html?id="+encodeURIComponent(e.id);
+
+function renderList(list){
+  if(!list.length) return `<div class="empty">${t("empty")}</div>`;
+  const loc=LOCALES[getLang()], tz={timeZone:"Asia/Kuala_Lumpur"};
+  return `<ul class="list">`+list.map(e=>{
+    const s=statusOf(e), d=new Date(e.start);
+    return `<li><a class="ev ${s==="past"?"past":""}" href="${link(e)}">
+      <div class="date"><div class="d">${d.toLocaleDateString(loc,{...tz,day:"numeric"})}</div><div class="m">${d.toLocaleDateString(loc,{...tz,month:"short",year:"numeric"})}</div></div>
+      <div><h3>${esc(e.name)}</h3>
+        <div class="muted">${esc(e.organiser)} · ${esc(stateName(e.state))}</div>
+        <div class="tags"><span class="tag ${s}">${t(s)}</span><span class="tag">${t(e.format)}</span><span class="tag">${t(e.phase)}</span>${e.stage?`<span class="tag">${t(e.stage)}</span>`:""}
+        ${(e.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div></div>
+    </a></li>`}).join("")+`</ul>`;
+}
+function renderCal(list){
+  const loc=LOCALES[getLang()], y=cur.getFullYear(), m=cur.getMonth(), pad=n=>String(n).padStart(2,"0");
+  const lead=(new Date(y,m,1).getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+  let h=`<div class="calnav"><button id="prev" type="button" aria-label="${t("prev")}">‹</button><strong>${cur.toLocaleDateString(loc,{month:"long",year:"numeric"})}</strong><button id="next" type="button" aria-label="${t("next")}">›</button></div><div class="cal">`;
+  for(let i=0;i<7;i++) h+=`<div class="dow">${new Date(2024,0,1+i).toLocaleDateString(loc,{weekday:"short"})}</div>`;
+  for(let i=0;i<lead;i++) h+=`<div class="day empty"></div>`;
+  for(let d=1;d<=days;d++){
+    const ds=`${y}-${pad(m+1)}-${pad(d)}`;
+    const evs=list.filter(e=>e.start.slice(0,10)<=ds && e.end.slice(0,10)>=ds);
+    h+=`<div class="day"><span class="dn">${d}</span>`+evs.slice(0,2).map(e=>`<a class="chip" href="${link(e)}">${esc(e.name)}</a>`).join("")+(evs.length>2?`<span class="more">${t("more",{n:evs.length-2})}</span>`:"")+`</div>`;
+  }
+  return h+`</div>`;
+}
+function render(){
+  const list=filtered();
+  $("count").textContent=t("results",{n:list.length});
+  $("vList").setAttribute("aria-pressed",view==="list");
+  $("vCal").setAttribute("aria-pressed",view==="cal");
+  $("out").innerHTML = view==="list" ? renderList(list) : renderCal(list);
+  if(view==="cal"){
+    $("prev").onclick=()=>{cur.setMonth(cur.getMonth()-1);render();};
+    $("next").onclick=()=>{cur.setMonth(cur.getMonth()+1);render();};
+  }
+}
+["q","fFormat","fPhase","fStage","fState","fStatus"].forEach(id=>$(id).addEventListener("input",render));
+$("vList").onclick=()=>{view="list";render();};
+$("vCal").onclick=()=>{view="cal";render();};
+document.addEventListener("langchange",()=>{buildFilters();render();});
+
+buildFilters();
+loadEvents().then(d=>{ALL=d;render();}).catch(()=>{$("out").innerHTML=`<div class="empty">${t("load_fail")}</div>`;});
+</script>
+</body>
+</html>

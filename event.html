@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTF Malaysia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-title="nav_home">
+<main class="wrap">
+  <p><a href="index.html" data-i18n="back"></a></p>
+  <div id="out"><p class="muted" data-i18n="loading"></p></div>
+</main>
+
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const id = new URLSearchParams(location.search).get("id");
+let EV = null;
+function render(){
+  const out=document.getElementById("out");
+  if(!EV){out.innerHTML=`<div class="empty">${t("not_found")}</div>`;return;}
+  const s=statusOf(EV), url=safeUrl(EV.link);
+  document.title=EV.name+" | "+t("site");
+  const place=[EV.venue,stateName(EV.state)].filter(Boolean).map(esc).join(", ");
+  out.innerHTML=`<article class="panel">
+    <h1>${esc(EV.name)}</h1>
+    <div class="tags"><span class="tag ${s}">${t(s)}</span><span class="tag">${t(EV.format)}</span><span class="tag">${t(EV.phase)}</span>${EV.stage?`<span class="tag">${t(EV.stage)}</span>`:""}
+      ${(EV.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>
+    ${EV.sample?`<div class="note">${t("sample_warn")}</div>`:""}
+    <dl class="facts">
+      <dt>${t("start")}</dt><dd>${fmtDT(EV.start)}</dd>
+      <dt>${t("end")}</dt><dd>${fmtDT(EV.end)}</dd>
+      <dt>${t("format")}</dt><dd>${t(EV.format)}</dd>
+      <dt>${t("phase")}</dt><dd>${t(EV.phase)}</dd>
+      ${EV.stage?`<dt>${t("stage")}</dt><dd>${t(EV.stage)}</dd>`:""}
+      <dt>${t("area")}</dt><dd>${place}</dd>
+      <dt>${t("organiser")}</dt><dd>${esc(EV.organiser)}</dd>
+      <dt>${t("prize")}</dt><dd>${EV.prize?esc(EV.prize):t("tbd")}</dd>
+      <dt>${t("official")}</dt><dd>${url?`<a href="${url}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`:t("tbd")}</dd>
+      ${EV.verified?`<dt>${t("verified")}</dt><dd>${esc(EV.verified)}</dd>`:""}
+    </dl>
+    ${url?`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">${t("visit")}</a>`:""}
+    <a class="btn ghost" href="report.html?event=${encodeURIComponent(EV.id)}">${t("report")}</a>
+  </article>`;
+}
+document.addEventListener("langchange",render);
+loadEvents().then(d=>{EV=d.find(e=>e.id===id)||null;render();}).catch(()=>{document.getElementById("out").innerHTML=`<div class="empty">${t("load_fail")}</div>`;});
+</script>
+</body>
+</html>

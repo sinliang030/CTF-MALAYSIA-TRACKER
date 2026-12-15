@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTF Malaysia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-title="report_title">
+<main class="wrap">
+  <div class="panel">
+    <h1 data-i18n="report_title"></h1>
+    <p class="muted" data-i18n="report_intro"></p>
+    <div class="form">
+      <label><span data-i18n="r_event"></span><select id="ev"></select></label>
+      <label><span data-i18n="r_type"></span><select id="type"></select></label>
+      <label><span data-i18n="r_details"></span><textarea id="details" rows="5" data-i18n-ph="r_details_ph"></textarea></label>
+      <div class="err" id="err" role="alert"></div>
+      <div>
+        <button class="btn" id="gh" type="button" data-i18n="r_github"></button>
+        <button class="btn ghost" id="mail" type="button" data-i18n="r_email"></button>
+      </div>
+      <p class="muted" data-i18n="r_note"></p>
+    </div>
+  </div>
+</main>
+
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const TYPES=["r_wrong_date","r_wrong_link","r_misleading","r_missing","r_other"];
+let EVENTS=[], want=new URLSearchParams(location.search).get("event")||"";
+
+function build(){
+  const evKeep=$("ev").value||want, tyKeep=$("type").value;
+  $("ev").innerHTML=`<option value="">${t("r_general")}</option>`+EVENTS.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("");
+  $("ev").value=evKeep;
+  $("type").innerHTML=TYPES.map(k=>`<option value="${k}">${t(k)}</option>`).join("");
+  if(tyKeep) $("type").value=tyKeep;
+}
+function message(){
+  const d=$("details").value.trim();
+  if(!d){$("err").textContent=t("r_need");return null;}
+  $("err").textContent="";
+  const e=EVENTS.find(x=>x.id===$("ev").value);
+  // Reports are written in English so the maintainer can read them whatever language the visitor used.
+  const type=I18N.en[$("type").value];
+  return {
+    title:"[Report] "+type+(e?": "+e.name:""),
+    body:"Event: "+(e?e.name+" ("+e.id+")":"Whole site")+"\nType: "+type+"\n\n"+d+"\n\nPage language: "+getLang()
+  };
+}
+$("gh").onclick=()=>{
+  const m=message(); if(!m) return;
+  window.open("https://github.com/"+CONFIG.REPO+"/issues/new?labels=report&title="+encodeURIComponent(m.title)+"&body="+encodeURIComponent(m.body),"_blank","noopener");
+};
+$("mail").onclick=()=>{
+  const m=message(); if(!m) return;
+  if(!CONFIG.EMAIL){$("err").textContent="Set EMAIL in config.js first.";return;}
+  location.href="mailto:"+CONFIG.EMAIL+"?subject="+encodeURIComponent(m.title)+"&body="+encodeURIComponent(m.body);
+};
+document.addEventListener("langchange",build);
+build();
+loadEvents().then(d=>{EVENTS=d;build();}).catch(()=>{});
+</script>
+</body>
+</html>
